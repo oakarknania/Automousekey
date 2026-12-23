@@ -1,0 +1,8 @@
+build/
+dist/
+__pycache__/
+*.spec
+build_info.py
+version_info.txt
+# ไฟล์มาโครอาจมีรหัสผ่านหรือข้อมูลส่วนบุคคล ห้ามอัปขึ้น GitHub
+*.json

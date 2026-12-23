@@ -1,0 +1,43 @@
+name: สร้างตัวติดตั้ง
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: ตรวจเลขรุ่น
+        id: v
+        run: |
+          V=$(python -c "from version import VERSION; print(VERSION)" | tr -d '\r')
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" > /dev/null 2>&1; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::มีรุ่น $V อยู่แล้ว ถ้าต้องการออกรุ่นใหม่ให้เพิ่มเลขใน version.py"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: สร้างโปรแกรมและตัวติดตั้ง
+        if: steps.v.outputs.new == 'true'
+        run: |
+          python -m pip install -r requirements.txt
+          choco install nsis -y --no-progress
+          python build.py --repo "$GITHUB_REPOSITORY"
+      - name: เผยแพร่รุ่นใหม่
+        if: steps.v.outputs.new == 'true'
+        run: |
+          gh release create "v${{ steps.v.outputs.version }}" dist/Automousekey-Setup.exe --target "$GITHUB_SHA" --title "Automousekey ${{ steps.v.outputs.version }}" --generate-notes
